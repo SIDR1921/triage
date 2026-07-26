@@ -1,0 +1,67 @@
+data:
+  source: simgen
+  ibm_path: "/Users/siddharth1921/Downloads/archive-5/HI-Small_Trans.csv"
+  samld_path: "/Users/siddharth1921/Downloads/SAML-D.csv"
+
+pipeline:
+  steps:
+    - ingest
+    - screening
+    - features
+    - models
+    - conformal
+    - noise
+    - monitor
+    - stats_gate
+
+path:
+  processed: "data/processed"
+  state: "state"
+  reports_raw: "reports/raw"
+  reports_final: "reports/final"
+
+simgen:
+  start_date: "2025-01-01"
+  n_accounts: 2000
+  n_benign: 60000
+  n_structuring_rings: 120
+  n_mules: 200
+  n_sdn: 300
+  n_true_hits: 15
+
+rules:
+  structuring:    {threshold: 50000, window: "48h", min_count: 6}
+  rapid_movement: {window: "24h", retention_max: 0.10, min_amount: 20000}
+  name_screen:    {score_cutoff: 88, list_version: "SYNTH-2025-01"}
+
+conformal: {alpha: 0.01, priority_q: 0.90}
+
+monitor:
+  psi_warn: 0.10
+  psi_alarm: 0.25
+  integrity_min_volume: 50
+  integrity_z: 3.0
+
+noise: {rates: [0.02, 0.05, 0.10], seeds: [0, 1, 2, 3, 4], pool_size: 20}
+
+serving:
+latency_budget_ms: 1000
+  hot_eligible: [evidence_amount_sum, amount_limit_proximity,
+                 evidence_count, n_concurrent_alerts]
+
+surge: {multiplier: 10, analysts_per_shift: 12, alerts_per_analyst_hour: 6}
+
+adversary: {amount: 0.15, n_txns: 0.30, window_hours: 0.50, attempts: 50}
+
+cost_model:
+  analyst_cost_per_hour_loaded: 12.0
+  minutes_per_alert_manual: 8.0
+  minutes_per_alert_assisted: 3.0
+  compute_cost_per_1k_alerts: {hot: 0.02, cold_no_llm: 0.15, cold_llm_api: 4.50}
+
+shards: {n: 3}
+
+release: {min_seeds: 5}
+
+
+
